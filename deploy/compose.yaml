@@ -1,0 +1,105 @@
+name: forkcast
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+x-database-url: &database-url
+  FORKCAST_DATABASE_URL: postgresql://forkcast:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/forkcast
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    mem_limit: ${FORKCAST_POSTGRES_MEM_LIMIT:-768m}
+    environment:
+      POSTGRES_USER: forkcast
+      POSTGRES_DB: forkcast
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "forkcast", "-d", "forkcast"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  migrate:
+    image: ${FORKCAST_IMAGE:-forkcast}:${FORKCAST_TAG:-dev}-migrator
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+      target: migrator
+    restart: "no"
+    mem_limit: ${FORKCAST_MIGRATE_MEM_LIMIT:-768m}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *database-url
+    logging: *logging
+
+  forkcast:
+    image: ${FORKCAST_IMAGE:-forkcast}:${FORKCAST_TAG:-dev}
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+      target: runtime
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
+    restart: unless-stopped
+    mem_limit: ${FORKCAST_MEM_LIMIT:-2g}
+    stop_grace_period: 60s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *database-url
+      FORKCAST_ROLE: ${FORKCAST_ROLE:-all}
+      FORKCAST_PUBLIC_URL: ${FORKCAST_PUBLIC_URL:?set FORKCAST_PUBLIC_URL in .env}
+      FORKCAST_INSTANCE_NAME: ${FORKCAST_INSTANCE_NAME:-Forkcast}
+      FORKCAST_LOG_LEVEL: ${FORKCAST_LOG_LEVEL:-info}
+      FORKCAST_SECRET_KEY: ${FORKCAST_SECRET_KEY:-}
+      FORKCAST_SECRET_KEY_FILE: ${FORKCAST_SECRET_KEY_FILE:-}
+      FORKCAST_TRUST_PROXY: ${FORKCAST_TRUST_PROXY:-false}
+      FORKCAST_VERSION: ${FORKCAST_TAG:-dev}
+      FORKCAST_MAX_UPLOAD_MB: ${FORKCAST_MAX_UPLOAD_MB:-200}
+      FORKCAST_MEDIA_DIR: /app/data/media
+      FORKCAST_CAPTURE_WORKERS_ENABLED: ${FORKCAST_CAPTURE_WORKERS_ENABLED:-true}
+      FORKCAST_FFMPEG_PATH: ${FORKCAST_FFMPEG_PATH:-}
+      FORKCAST_FFPROBE_PATH: ${FORKCAST_FFPROBE_PATH:-}
+      FORKCAST_AI_PROVIDER: ${FORKCAST_AI_PROVIDER:?set FORKCAST_AI_PROVIDER in .env}
+      FORKCAST_AI_API_KEY: ${FORKCAST_AI_API_KEY:-}
+      FORKCAST_AI_API_KEY_FILE: ${FORKCAST_AI_API_KEY_FILE:-}
+      FORKCAST_AI_BASE_URL: ${FORKCAST_AI_BASE_URL:-}
+      FORKCAST_AI_MODEL_TEXT: ${FORKCAST_AI_MODEL_TEXT:-}
+      FORKCAST_AI_MODEL_VISION: ${FORKCAST_AI_MODEL_VISION:-}
+      FORKCAST_AI_MODEL_ESCALATION: ${FORKCAST_AI_MODEL_ESCALATION:-}
+      FORKCAST_AI_STRUCTURED_MODE: ${FORKCAST_AI_STRUCTURED_MODE:-}
+      FORKCAST_ASR_PROVIDER: ${FORKCAST_ASR_PROVIDER:?set FORKCAST_ASR_PROVIDER in .env}
+      FORKCAST_ASR_BASE_URL: ${FORKCAST_ASR_BASE_URL:-}
+      FORKCAST_ASR_API_KEY: ${FORKCAST_ASR_API_KEY:-}
+      FORKCAST_ASR_API_KEY_FILE: ${FORKCAST_ASR_API_KEY_FILE:-}
+      FORKCAST_ASR_MODEL: ${FORKCAST_ASR_MODEL:-whisper-large-v3-turbo}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - media_data:/app/data/media
+    ports:
+      - "${FORKCAST_BIND:-127.0.0.1}:${FORKCAST_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    logging: *logging
+
+volumes:
+  postgres-data:
+  media_data:

@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean -f*)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.production)",
+      "Read(deploy/.env)",
+      "Read(**/.private-names)",
+      "Bash(*prisma migrate*)",
+      "Bash(*prisma db push*)",
+      "Bash(*prisma db seed*)",
+      "Bash(*db:migrate*)",
+      "Bash(*db:seed*)"
+    ]
+  }
+}

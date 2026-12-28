@@ -1,0 +1,111 @@
+/// A unit of measure. `id` is a short code (`g`, `ml`, `tbsp`).
+model Unit {
+  id          String                 @id
+  /// CHECK in migration.sql, mirrored by UNIT_DIMENSIONS in contracts.
+  dimension   String
+  /// Factor to the dimension's base unit (g, ml or 1).
+  toBase      Float                  @map("to_base")
+  /// Null for units used in every system (piece, pinch). CHECK in migration.sql.
+  system      String?
+  aliases     UnitAlias[]
+  conversions IngredientConversion[]
+  ingredients Ingredient[]
+  lines       RecipeIngredient[]     @relation("RecipeIngredientUnit")
+  packLines   RecipeIngredient[]     @relation("RecipeIngredientPackUnit")
+
+  @@map("unit")
+}
+
+model UnitAlias {
+  id        String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  unitId    String  @map("unit_id")
+  /// CHECK in migration.sql, mirrored by CATALOG_LANGS in contracts.
+  lang      String
+  text      String
+  isDisplay Boolean @default(false) @map("is_display")
+  isAbbrev  Boolean @default(false) @map("is_abbrev")
+  unit      Unit    @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, lang, text])
+  @@map("unit_alias")
+}
+
+/// A supermarket aisle. Labels live in the client locales, keyed by `key`.
+model IngredientCategory {
+  id          String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  key         String       @unique
+  aisleOrder  Int          @map("aisle_order")
+  ingredients Ingredient[]
+
+  @@map("ingredient_category")
+}
+
+model Ingredient {
+  id            String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// Immutable English slug. Seeded rows get a UUIDv5 of it as `id`.
+  key           String                 @unique
+  parentId      String?                @map("parent_id") @db.Uuid
+  categoryId    String?                @map("category_id") @db.Uuid
+  /// CHECK in migration.sql, mirrored by INGREDIENT_ORIGINS in contracts.
+  origin        String
+  /// CHECK in migration.sql, mirrored by INGREDIENT_STATUSES in contracts.
+  status        String                 @default("active")
+  mergedIntoId  String?                @map("merged_into_id") @db.Uuid
+  defaultUnitId String?                @map("default_unit_id")
+  /// A locked row is never overwritten by a seed refresh.
+  locked        Boolean                @default(false)
+  /// Corpus IDF weight refreshed by the search indexer.
+  idf           Float                  @default(1.0)
+  createdAt     DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime               @default(now()) @map("updated_at") @db.Timestamptz(6)
+  parent        Ingredient?            @relation("IngredientParent", fields: [parentId], references: [id], onDelete: SetNull)
+  children      Ingredient[]           @relation("IngredientParent")
+  mergedInto    Ingredient?            @relation("IngredientMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedFrom    Ingredient[]           @relation("IngredientMerge")
+  category      IngredientCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  defaultUnit   Unit?                  @relation(fields: [defaultUnitId], references: [id], onDelete: SetNull)
+  aliases       IngredientAlias[]
+  conversions   IngredientConversion[]
+  lines         RecipeIngredient[]
+
+  @@index([parentId])
+  @@index([categoryId])
+  @@map("ingredient")
+}
+
+/// Names of an ingredient. Trigram GIN and the one-primary rule are in migration.sql.
+model IngredientAlias {
+  id           String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  ingredientId String     @map("ingredient_id") @db.Uuid
+  /// CHECK in migration.sql, mirrored by CATALOG_LANGS in contracts.
+  lang         String
+  name         String
+  /// lower + unaccent of `name`.
+  nameNorm     String     @map("name_norm")
+  /// CHECK in migration.sql, mirrored by ALIAS_KINDS in contracts.
+  kind         String
+  isPrimary    Boolean    @default(false) @map("is_primary")
+  /// CHECK in migration.sql, mirrored by ALIAS_SOURCES in contracts.
+  source       String
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@unique([ingredientId, lang, nameNorm])
+  @@map("ingredient_alias")
+}
+
+/// Grams per unit: densities (`ml`, `cup`) and piece, clove or slice weights.
+model IngredientConversion {
+  ingredientId String     @map("ingredient_id") @db.Uuid
+  unitId       String     @map("unit_id")
+  gramsPerUnit Float      @map("grams_per_unit")
+  /// CHECK in migration.sql, mirrored by CONVERSION_SOURCES in contracts.
+  source       String
+  /// 0..1, CHECK in migration.sql.
+  confidence   Float
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  unit         Unit       @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@id([ingredientId, unitId])
+  @@index([unitId])
+  @@map("ingredient_conversion")
+}

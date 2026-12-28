@@ -1,0 +1,57 @@
+#!/bin/sh
+# Keep the Compose project and its configuration together, independent of the caller's directory.
+set -eu
+CDPATH='' cd "$(dirname "$0")/deploy"
+
+usage() {
+  cat <<'HELP'
+Usage: ./forkcast <command>
+
+  up       Set up a new local instance or rebuild and start an existing one
+  pair     Print a single-use code for a browser or phone
+  status   Show the containers and their health
+  backup   Export the database and media into a new private directory
+  stop     Stop the containers and keep the data
+HELP
+}
+
+case "${1:-}" in
+  -h|--help|help|"") usage; exit 0 ;;
+  up|pair|status|backup|stop) ;;
+  *) usage >&2; exit 2 ;;
+esac
+if [ "$#" -ne 1 ]; then usage >&2; exit 2; fi
+docker compose version >/dev/null
+if [ ! -f .env ]; then
+  if [ "$1" != up ]; then
+    echo "Run ./forkcast up first." >&2
+    exit 1
+  fi
+  ./scripts/init-env.sh
+fi
+
+compose() {
+  docker compose --env-file .env -f compose.yaml "$@"
+}
+
+case "$1" in
+  up)
+    compose up --build --wait
+    printf 'Forkcast is ready. Run ./forkcast pair to connect a device.\n'
+    compose port forkcast 8080
+    ;;
+  pair) compose exec -T forkcast forkcast pair ;;
+  status) compose ps --all ;;
+  stop) compose stop ;;
+  backup)
+    umask 077
+    mkdir -p data/backups
+    out=$(mktemp -d "data/backups/$(date -u +%Y%m%dT%H%M%SZ).XXXXXX")
+    compose exec -T postgres pg_dump -U forkcast -d forkcast -Fc > "$out/database.dump"
+    compose exec -T forkcast tar -C /app/data/media -czf - . > "$out/media.tar.gz"
+    compose exec -T postgres pg_restore --list < "$out/database.dump" >/dev/null
+    compose exec -T forkcast tar -tzf - < "$out/media.tar.gz" >/dev/null
+    touch "$out/complete"
+    printf 'Backup complete in deploy/%s. Keep deploy/.env separately.\n' "$out"
+    ;;
+esac

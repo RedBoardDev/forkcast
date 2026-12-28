@@ -1,0 +1,4 @@
+* text=auto eol=lf
+
+# pnpm hashes patch bytes. Git diff context lines carry a literal space.
+patches/*.patch -text whitespace=-blank-at-eol

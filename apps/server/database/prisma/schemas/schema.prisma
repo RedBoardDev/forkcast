@@ -1,0 +1,10 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../../../src/infra/db/generated"
+  runtime      = "nodejs"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}

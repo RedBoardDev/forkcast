@@ -1,0 +1,23 @@
+/// Single row: the instanceId reported by GET /v1/meta.
+model Instance {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("instance")
+}
+
+/// Non-secret owner preferences.
+model Setting {
+  key   String @id
+  value Json
+
+  @@map("setting")
+}
+
+model DataMigration {
+  id             String   @id
+  appliedAt      DateTime @default(now()) @map("applied_at") @db.Timestamptz(6)
+  catalogVersion String?  @map("catalog_version")
+
+  @@map("data_migration")
+}

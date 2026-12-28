@@ -1,0 +1,8 @@
+{
+  "extends": ["expo/tsconfig.base", "../../tooling/tsconfig/base.json"],
+  "compilerOptions": {
+    "lib": ["DOM", "ESNext"],
+    "types": ["jest"]
+  },
+  "include": ["src", "app.config.ts", "expo-env.d.ts", ".expo/types/**/*.ts"]
+}

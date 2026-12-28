@@ -1,0 +1,134 @@
+/// Content-addressed binary asset stored on local disk via StoragePort.
+model Asset {
+  id              String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  sha256          String            @unique
+  mimeType        String            @map("mime_type")
+  /// CHECK (bytes > 0) in migration.sql.
+  bytes           Int
+  storageKey      String            @unique @map("storage_key")
+  width           Int?
+  height          Int?
+  durationMs      Int?              @map("duration_ms")
+  thumbhash       String?
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt       DateTime?         @map("expires_at") @db.Timestamptz(3)
+  coverLeaseUntil DateTime?         @map("cover_lease_until") @db.Timestamptz(3)
+  variants        AssetVariant[]    @relation("AssetVariantParent")
+  variantOf       AssetVariant[]    @relation("AssetVariantChild")
+  captureEvidence CaptureEvidence[]
+  recipes         Recipe[]          @relation("RecipeImageAsset")
+  provenance      RecipeProvenance[]
+
+  @@map("asset")
+}
+
+/// Derived media transforms (thumbnails, crops) ready for photos & video.
+model AssetVariant {
+  parentId     String   @map("parent_id") @db.Uuid
+  variant      String
+  transformRev Int      @map("transform_rev")
+  childId      String   @map("child_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  parent       Asset    @relation("AssetVariantParent", fields: [parentId], references: [id], onDelete: Cascade)
+  child        Asset    @relation("AssetVariantChild", fields: [childId], references: [id], onDelete: Cascade)
+
+  @@id([parentId, variant, transformRev])
+  @@index([childId])
+  @@map("asset_variant")
+}
+
+/// A durable capture attempt with client-supplied UUIDv7, monotonic run fencing, and optional draft.
+model Capture {
+  id                String            @id @db.Uuid
+  /// CHECK in migration.sql, mirrored by CAPTURE_INPUT_KINDS in contracts.
+  inputKind         String            @map("input_kind")
+  /// CHECK in migration.sql, mirrored by CAPTURE_INTENTS in contracts.
+  intent            String            @default("extract")
+  /// CHECK in migration.sql, mirrored by CAPTURE_STATUSES in contracts.
+  status            String
+  runNo             Int               @default(1) @map("run_no")
+  attemptToken      Int               @default(0) @map("attempt_token")
+  jobId             String?           @map("job_id")
+  /// CHECK in migration.sql, mirrored by SOURCE_KINDS in contracts.
+  sourceKind        String?           @map("source_kind")
+  sourceUrl         String?           @map("source_url")
+  sourceUrlNorm     String?           @map("source_url_norm")
+  localeHint        String?           @map("locale_hint")
+  titleHint         String?           @map("title_hint")
+  draftVersion      Int               @default(0) @map("draft_version")
+  draftJson         Json?             @map("draft_json")
+  /// CHECK in migration.sql, mirrored by CAPTURE_REASON_CODES in contracts.
+  reasonCode        String?           @map("reason_code")
+  errorMessage      String?           @map("error_message")
+  committedRecipeId String?           @map("committed_recipe_id") @db.Uuid
+  duplicateRecipeId String?           @map("duplicate_recipe_id") @db.Uuid
+  /// Partial unique index WHERE supersedes_id IS NOT NULL in migration.sql prevents branching.
+  supersedesId      String?           @map("supersedes_id") @db.Uuid
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @default(now()) @map("updated_at") @db.Timestamptz(3)
+  expiresAt         DateTime?         @map("expires_at") @db.Timestamptz(3)
+  committedRecipe   Recipe?           @relation("CaptureCommittedRecipe", fields: [committedRecipeId], references: [id], onDelete: SetNull)
+  duplicateRecipe   Recipe?           @relation("CaptureDuplicateRecipe", fields: [duplicateRecipeId], references: [id], onDelete: SetNull)
+  supersedes        Capture?          @relation("CaptureSupersedes", fields: [supersedesId], references: [id], onDelete: SetNull)
+  supersededBy      Capture[]         @relation("CaptureSupersedes")
+  recipes           Recipe[]          @relation("RecipeCapture")
+  evidence          CaptureEvidence[] @relation("CaptureEvidenceOwner")
+  inheritedEvidence CaptureEvidence[] @relation("CaptureEvidenceInherited")
+  aiUsage           AiUsageLedger[] @ignore
+
+  @@index([updatedAt(sort: Desc), id(sort: Desc)])
+  @@index([status, updatedAt(sort: Desc)])
+  @@index([sourceUrlNorm])
+  @@map("capture")
+}
+
+/// Normalized evidence pieces attached to a capture (text, JSON-LD, page text, transcripts, assets).
+model CaptureEvidence {
+  id              String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  captureId       String    @map("capture_id") @db.Uuid
+  partKey         String    @map("part_key")
+  ordinal         Int
+  /// CHECK in migration.sql, mirrored by EVIDENCE_KINDS in contracts.
+  kind            String
+  role            String
+  textContent     String?   @map("text_content")
+  assetId         String?   @map("asset_id") @db.Uuid
+  meta            Json?
+  inheritedFromId String?   @map("inherited_from_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt       DateTime? @map("expires_at") @db.Timestamptz(3)
+  capture         Capture   @relation("CaptureEvidenceOwner", fields: [captureId], references: [id], onDelete: Cascade)
+  asset           Asset?    @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  inheritedFrom   Capture?  @relation("CaptureEvidenceInherited", fields: [inheritedFromId], references: [id], onDelete: SetNull)
+
+  @@unique([captureId, partKey, ordinal, kind])
+  @@index([assetId])
+  @@map("capture_evidence")
+}
+
+/// Historical table retained for older server images. Excluded from the client.
+model AiUsageLedger {
+  id               String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// YYYY-MM format, enforced by CHECK in migration.sql.
+  billingMonth     String   @map("billing_month")
+  captureId        String?  @map("capture_id") @db.Uuid
+  task             String
+  provider         String
+  model            String
+  /// CHECK in ('reserved', 'settled', 'released', 'failed') in migration.sql.
+  status           String
+  reservedMicroUsd BigInt   @map("reserved_micro_usd")
+  actualMicroUsd   BigInt?  @map("actual_micro_usd")
+  inputTokens      Int?     @map("input_tokens")
+  outputTokens     Int?     @map("output_tokens")
+  audioSeconds     Decimal? @map("audio_seconds") @db.Decimal(10, 2)
+  latencyMs        Int?     @map("latency_ms")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  capture          Capture? @relation(fields: [captureId], references: [id], onDelete: SetNull)
+
+  @@index([billingMonth, status])
+  @@index([captureId])
+  @@map("ai_usage_ledger")
+  @@ignore
+}

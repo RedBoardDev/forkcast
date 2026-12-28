@@ -1,0 +1,22 @@
+/// A paired app. Only the SHA-256 of its bearer token is stored.
+model Device {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name       String
+  /// CHECK in migration.sql, mirrored by PLATFORMS in contracts.
+  platform   String
+  tokenHash  String    @unique @map("token_hash")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastSeenAt DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  @@map("device")
+}
+
+/// A single-use pairing code, stored as its SHA-256.
+model PairingCode {
+  codeHash  String    @id @map("code_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+
+  @@map("pairing_code")
+}

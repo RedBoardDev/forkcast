@@ -1,0 +1,162 @@
+/// A recipe. Timestamps keep millisecond precision so keyset cursors round-trip through JS dates.
+model Recipe {
+  id                String                  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// CHECK in migration.sql, mirrored by RECIPE_SCOPES in contracts.
+  scope             String                  @default("personal")
+  /// Catalog rows only. CHECK in migration.sql.
+  catalogStatus     String?                 @map("catalog_status")
+  title             String
+  /// BCP-47 tag.
+  language          String
+  description       String?
+  /// Null means unknown.
+  servings          Int?
+  servingsEstimated Boolean                 @default(false) @map("servings_estimated")
+  yieldLabel        String?                 @map("yield_label")
+  prepMin           Int?                    @map("prep_min")
+  cookMin           Int?                    @map("cook_min")
+  totalMin          Int?                    @map("total_min")
+  timesEstimated    Boolean                 @default(false) @map("times_estimated")
+  cuisine           String?
+  rating            Int?
+  isFavorite        Boolean                 @default(false) @map("is_favorite")
+  toCook            Boolean                 @default(false) @map("to_cook")
+  /// CHECK in migration.sql, mirrored by SOURCE_KINDS in contracts.
+  sourceKind        String?                 @map("source_kind")
+  sourceUrl         String?                 @map("source_url")
+  sourceUrlNorm     String?                 @map("source_url_norm")
+  sourceAuthor      String?                 @map("source_author")
+  capturedAt        DateTime?               @map("captured_at") @db.Timestamptz(3)
+  /// Link to the capture that produced this recipe, if any.
+  captureId         String?                 @map("capture_id") @db.Uuid
+  /// Cover image asset, if any.
+  imageAssetId      String?                 @map("image_asset_id") @db.Uuid
+  /// CHECK in migration.sql, mirrored by RECIPE_ORIGINS in contracts.
+  origin            String
+  sourceRecipeId    String?                 @map("source_recipe_id") @db.Uuid
+  sourceVersion     Int?                    @map("source_version")
+  license           String?
+  attribution       String?
+  /// Optimistic lock: every write compares and increments it.
+  version           Int                     @default(1)
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime                @default(now()) @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime?               @map("deleted_at") @db.Timestamptz(3)
+  capture           Capture?                @relation("RecipeCapture", fields: [captureId], references: [id], onDelete: SetNull)
+  imageAsset        Asset?                  @relation("RecipeImageAsset", fields: [imageAssetId], references: [id], onDelete: SetNull)
+  committedCaptures Capture[]               @relation("CaptureCommittedRecipe")
+  duplicateCaptures Capture[]               @relation("CaptureDuplicateRecipe")
+  sourceRecipe      Recipe?                 @relation("RecipeSource", fields: [sourceRecipeId], references: [id], onDelete: SetNull)
+  adoptions         Recipe[]                @relation("RecipeSource")
+  groups            RecipeIngredientGroup[]
+  lines             RecipeIngredient[]
+  steps             RecipeStep[]
+  revisions         RecipeRevision[]
+  tags              RecipeTag[]
+  collections       CollectionRecipe[]
+  cookLogs          CookLog[]
+  provenance        RecipeProvenance[]
+
+  @@index([updatedAt(sort: Desc), id(sort: Desc)])
+  @@index([title, id])
+  @@index([sourceUrlNorm])
+  @@index([imageAssetId])
+  @@map("recipe")
+}
+
+model RecipeIngredientGroup {
+  id         String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  recipeId   String             @map("recipe_id") @db.Uuid
+  logicalKey String             @default(dbgenerated("uuidv7()")) @map("logical_key") @db.Uuid
+  position   Int
+  title      String?
+  recipe     Recipe             @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  lines      RecipeIngredient[]
+
+  @@unique([recipeId, position])
+  @@unique([recipeId, logicalKey])
+  @@unique([recipeId, id])
+  @@map("recipe_ingredient_group")
+}
+
+/// A recipe line, always stored even when unmatched. `position` orders lines across the recipe.
+model RecipeIngredient {
+  id              String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  recipeId        String                 @map("recipe_id") @db.Uuid
+  groupId         String?                @map("group_id") @db.Uuid
+  logicalKey      String                 @default(dbgenerated("uuidv7()")) @map("logical_key") @db.Uuid
+  position        Int
+  rawText         String                 @map("raw_text")
+  nameText        String                 @map("name_text")
+  note            String?
+  /// Null means "to taste". `quantity_max >= quantity_min` is a CHECK in migration.sql.
+  quantityMin     Decimal?               @map("quantity_min") @db.Decimal(12, 4)
+  quantityMax     Decimal?               @map("quantity_max") @db.Decimal(12, 4)
+  unitId          String?                @map("unit_id")
+  unitRaw         String?                @map("unit_raw")
+  packSize        Decimal?               @map("pack_size") @db.Decimal(12, 4)
+  packUnitId      String?                @map("pack_unit_id")
+  /// CHECK in migration.sql, mirrored by QTY_ORIGINS in contracts.
+  qtyOrigin       String                 @map("qty_origin")
+  ingredientId    String?                @map("ingredient_id") @db.Uuid
+  optional        Boolean                @default(false)
+  /// CHECK in migration.sql, mirrored by MATCH_STATUSES in contracts.
+  matchStatus     String                 @map("match_status")
+  matchConfidence Float?                 @map("match_confidence")
+  recipe          Recipe                 @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  group           RecipeIngredientGroup? @relation(fields: [recipeId, groupId], references: [recipeId, id], onDelete: Cascade)
+  unit            Unit?                  @relation("RecipeIngredientUnit", fields: [unitId], references: [id])
+  packUnit        Unit?                  @relation("RecipeIngredientPackUnit", fields: [packUnitId], references: [id])
+  ingredient      Ingredient?            @relation(fields: [ingredientId], references: [id], onDelete: SetNull)
+
+  @@unique([recipeId, position])
+  @@unique([recipeId, logicalKey])
+  @@index([groupId])
+  @@index([ingredientId])
+  @@map("recipe_ingredient")
+}
+
+model RecipeStep {
+  id           String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  recipeId     String  @map("recipe_id") @db.Uuid
+  logicalKey   String  @default(dbgenerated("uuidv7()")) @map("logical_key") @db.Uuid
+  position     Int
+  sectionTitle String? @map("section_title")
+  text         String
+  durationS    Int?    @map("duration_s")
+  recipe       Recipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@unique([recipeId, position])
+  @@unique([recipeId, logicalKey])
+  @@map("recipe_step")
+}
+
+model RecipeRevision {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  recipeId  String   @map("recipe_id") @db.Uuid
+  version   Int
+  /// CHECK in migration.sql, mirrored by RECIPE_REVISION_KINDS in contracts.
+  kind      String
+  snapshot  Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  recipe    Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@unique([recipeId, version])
+  @@map("recipe_revision")
+}
+
+model RecipeProvenance {
+  id          String   @id @db.Uuid
+  recipeId    String   @map("recipe_id") @db.Uuid
+  kind        String
+  ordinal     Int
+  textContent String?  @map("text_content")
+  assetId     String?  @map("asset_id") @db.Uuid
+  createdAt   DateTime @map("created_at") @db.Timestamptz(3)
+  recipe      Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  asset       Asset?   @relation(fields: [assetId], references: [id], onDelete: SetNull)
+
+  @@index([recipeId, ordinal, id])
+  @@index([assetId])
+  @@map("recipe_provenance")
+}

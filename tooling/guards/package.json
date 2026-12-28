@@ -1,0 +1,19 @@
+{
+  "name": "@forkcast/guards",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "guard:private-paths": "tsx src/cli/private-paths.ts"
+  },
+  "devDependencies": {
+    "@forkcast/server": "workspace:*",
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

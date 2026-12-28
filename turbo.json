@@ -1,0 +1,19 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "generate": {
+      "inputs": ["database/prisma/**", "database/prisma.config.ts"],
+      "outputs": ["src/infra/db/generated/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["generate", "^typecheck"]
+    },
+    "test": {
+      "dependsOn": ["generate"]
+    },
+    "build": {
+      "dependsOn": ["generate", "^build"],
+      "outputs": ["dist/**"]
+    }
+  }
+}

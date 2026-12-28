@@ -1,0 +1,115 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FORKCAST_PRIVATE_NAMES: ${{ vars.FORKCAST_PRIVATE_NAMES }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Biome
+        run: pnpm exec biome check .
+      - name: Typecheck
+        run: pnpm run typecheck
+      - name: Knip
+        run: pnpm run knip
+      - name: actionlint
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          ./actionlint -color
+      - name: Private-path guard
+        run: pnpm run guard:private-paths
+      - name: gitleaks
+        run: |
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks git --redact --no-banner
+
+  test-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: forkcast
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: forkcast_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U forkcast -d forkcast_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      FORKCAST_DATABASE_URL: postgresql://forkcast:ci@localhost:5432/forkcast_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Migrations apply to an empty database
+        run: pnpm --filter @forkcast/server run db:migrate:deploy
+      - name: Unit tests and guards
+        run: pnpm run test
+      - name: Integration tests
+        run: pnpm --filter @forkcast/server run test:integration
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start an instance without provider credentials
+        run: ./forkcast up
+      - name: Check the web app, capabilities and recipe access
+        run: |
+          origin=http://127.0.0.1:8080
+          curl -fsS "$origin/health/ready" | jq -e '.status == "ok"'
+          curl -fsS -H 'Accept: text/html' "$origin/pair" | grep '_expo/static/' > /dev/null
+          curl -fsS "$origin/v1/meta" | jq -e '
+            .capabilities | .recipeAi == false and .voice == false and .video == false'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/v1/recipes")" = 401
+      - name: Export a private backup
+        run: ./forkcast backup
+
+  ci-status:
+    if: always()
+    needs: [fast, test-server, docker-smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "A required job ended as: $result"
+              exit 1
+            fi
+          done
+          echo "All required jobs succeeded"

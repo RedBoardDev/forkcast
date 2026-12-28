@@ -1,0 +1,60 @@
+model Tag {
+  id        String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name      String
+  nameNorm  String      @map("name_norm")
+  /// CHECK in migration.sql, mirrored by TAG_KINDS in contracts.
+  kind      String      @default("user")
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  recipes   RecipeTag[]
+
+  @@unique([kind, nameNorm])
+  @@map("tag")
+}
+
+model RecipeTag {
+  recipeId String @map("recipe_id") @db.Uuid
+  tagId    String @map("tag_id") @db.Uuid
+  recipe   Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  tag      Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([recipeId, tagId])
+  @@index([tagId])
+  @@map("recipe_tag")
+}
+
+model Collection {
+  id        String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name      String
+  nameNorm  String             @unique @map("name_norm")
+  emoji     String?
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime           @default(now()) @map("updated_at") @db.Timestamptz(3)
+  recipes   CollectionRecipe[]
+
+  @@map("collection")
+}
+
+model CollectionRecipe {
+  collectionId String     @map("collection_id") @db.Uuid
+  recipeId     String     @map("recipe_id") @db.Uuid
+  addedAt      DateTime   @default(now()) @map("added_at") @db.Timestamptz(3)
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  recipe       Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@id([collectionId, recipeId])
+  @@index([recipeId])
+  @@map("collection_recipe")
+}
+
+model CookLog {
+  id       String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  recipeId String   @map("recipe_id") @db.Uuid
+  cookedAt DateTime @default(now()) @map("cooked_at") @db.Timestamptz(3)
+  rating   Int?
+  note     String?
+  servings Int?
+  recipe   Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@index([recipeId, cookedAt(sort: Desc)])
+  @@map("cook_log")
+}

@@ -1,0 +1,54 @@
+{
+  "name": "@forkcast/server",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    "./app/build-app": "./src/app/build-app.ts",
+    "./app/public-routes": "./src/app/public-routes.ts",
+    "./app/test-support": "./src/app/test-support.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.mjs",
+    "cli": "tsx src/cli.ts",
+    "catalog:seed": "tsx src/cli.ts catalog seed",
+    "dev:seed": "tsx src/cli.ts dev seed",
+    "generate": "FORKCAST_DATABASE_URL=${FORKCAST_DATABASE_URL:-postgresql://localhost/unused} prisma generate --config database/prisma.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "build": "tsdown",
+    "db:migrate:deploy": "prisma migrate deploy --config database/prisma.config.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "4.0.125",
+    "@ai-sdk/openai-compatible": "3.0.109",
+    "@fastify/helmet": "13.2.1",
+    "@fastify/multipart": "10.1.10",
+    "@fastify/rate-limit": "11.3.0",
+    "@fastify/swagger": "9.9.5",
+    "@mozilla/readability": "0.6.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "ai": "7.1.15",
+    "fastify": "5.12.8",
+    "fastify-plugin": "6.0.1",
+    "fastify-type-provider-zod": "7.0.0",
+    "linkedom": "0.18.15",
+    "pg-boss": "12.43.0",
+    "sharp": "0.35.6",
+    "thumbhash": "0.1.1",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@forkcast/core": "workspace:*",
+    "@types/node": "catalog:",
+    "prisma": "7.10.1",
+    "tsdown": "0.23.8",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

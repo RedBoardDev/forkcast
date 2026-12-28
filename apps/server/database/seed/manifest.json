@@ -1,0 +1,10 @@
+{
+  "catalogVersion": "2026.12.3",
+  "sources": [
+    {
+      "name": "Forkcast v0 seed (drafted, pending owner review)",
+      "licence": "AGPL-3.0-only",
+      "url": "https://github.com/RedBoardDev/forkcast"
+    }
+  ]
+}

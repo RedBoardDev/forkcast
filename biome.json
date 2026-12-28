@@ -1,0 +1,125 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "**",
+      "!spikes",
+      "!docs",
+      "!autoresearch",
+      "!**/generated",
+      "!**/dist",
+      "!pnpm-lock.yaml"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "javascript": { "formatter": { "quoteStyle": "double" } },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "assist": { "actions": { "source": { "organizeImports": "on" } } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        "noNonNullAssertion": "error",
+        "useImportType": "error"
+      },
+      "suspicious": { "noExplicitAny": "error" }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/core/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "fastify": "core is platform-neutral: no server imports",
+                  "react-native": "core is platform-neutral: no client imports",
+                  "expo": "core is platform-neutral: no client imports",
+                  "pg": "core is platform-neutral: no database imports"
+                },
+                "patterns": [
+                  { "group": ["node:*"], "message": "core is platform-neutral: no node: imports" },
+                  {
+                    "group": ["@forkcast/server", "@forkcast/server/*"],
+                    "message": "core never imports an app"
+                  },
+                  { "group": ["@prisma/*"], "message": "core is platform-neutral: no Prisma" }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/core/src/domain/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/capture", "**/capture/*", "@forkcast/core/capture"],
+                    "message": "./domain never imports ./capture"
+                  },
+                  { "group": ["node:*"], "message": "core is platform-neutral: no node: imports" }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/client/src/**", "!apps/client/src/ui/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["heroui-native", "heroui-native/*"],
+                    "message": "Import HeroUI Native only through the wrappers in src/ui"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/server/src/modules/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**/modules/*/*",
+                      "!**/modules/*/exposed",
+                      "!**/modules/*/exposed.ts"
+                    ],
+                    "message": "Import another module only through its exposed.ts"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

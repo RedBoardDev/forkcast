@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@import "uniwind";
+@import "heroui-native/styles";
+
+@layer theme {
+  :root {
+    @variant light {
+      --background: #f5f5ef;
+      --foreground: #1d1f14;
+      --surface: #ffffff;
+      --surface-foreground: #1d1f14;
+      --surface-secondary: #e9ebe2;
+      --surface-tertiary: #dcded2;
+      --overlay: #ffffff;
+      --muted: #5f6255;
+      --default: #ecf2d2;
+      --default-foreground: #4f660f;
+      --accent: #a5bd30;
+      --accent-foreground: #1d2604;
+      --success: #20745f;
+      --success-foreground: #ffffff;
+      --warning: #fbefc2;
+      --warning-foreground: #684810;
+      --danger: #b44029;
+      --danger-foreground: #ffffff;
+      --border: #dcded2;
+      --separator: #dcded2;
+      --focus: #4f660f;
+      --link: #4f660f;
+      --field-background: #ffffff;
+      --field-foreground: #1d1f14;
+    }
+
+    @variant dark {
+      --background: #0d0e0b;
+      --foreground: #f4f3ee;
+      --surface: #1c1d1a;
+      --surface-foreground: #f4f3ee;
+      --surface-secondary: #282a24;
+      --surface-tertiary: #393c32;
+      --overlay: #30312c;
+      --muted: #b3b7a7;
+      --default: #283310;
+      --default-foreground: #b5cc45;
+      --accent: #a5bd30;
+      --accent-foreground: #1d2604;
+      --success: #20745f;
+      --success-foreground: #ffffff;
+      --warning: #3b3112;
+      --warning-foreground: #f7dc80;
+      --danger: #b44029;
+      --danger-foreground: #ffffff;
+      --border: #393c32;
+      --separator: #393c32;
+      --focus: #b5cc45;
+      --link: #b5cc45;
+      --field-background: #1c1d1a;
+      --field-foreground: #f4f3ee;
+    }
+  }
+}
+
+@layer base {
+  textarea {
+    resize: none;
+    field-sizing: content;
+    max-height: 36vh;
+  }
+
+  @media (hover: hover) {
+    [role="button"]:not([aria-disabled="true"]):hover {
+      filter: brightness(0.94);
+    }
+  }
+
+  [role="button"]:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+
+  input:focus-visible,
+  textarea:focus-visible {
+    outline-color: var(--focus);
+  }
+}

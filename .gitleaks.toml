@@ -1,0 +1,20 @@
+title = "forkcast"
+
+[extend]
+useDefault = true
+
+# Paths git ignores. `gitleaks dir` does not read .gitignore, so list them here.
+[[allowlists]]
+description = "ignored build output, dependencies and private material"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)\.turbo/''',
+  '''(^|/)dist/''',
+  '''(^|/)ios/''',
+  '''(^|/)android/''',
+  '''^autoresearch/''',
+  '''^docs/research/''',
+  '''^spikes/share-capture/captures/''',
+  '''^spikes/native-share/config\.local\.ts$''',
+  '''^apps/server/src/infra/db/generated/''',
+]
