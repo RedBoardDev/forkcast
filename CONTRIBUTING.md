@@ -11,7 +11,9 @@ below are for changing source code.
 ## Set up the workspace
 
 Use the Node version in [.node-version](.node-version) and the pnpm version in
-[package.json](package.json). Docker is needed for the full stack. Native builds
+[package.json](package.json). Install FFmpeg with both `ffmpeg` and `ffprobe` on
+your `PATH` for the server tests. They generate a short video and check the
+extracted audio and frames. Docker is needed for the full stack. Native builds
 also need their platform toolchain.
 
 ```sh
