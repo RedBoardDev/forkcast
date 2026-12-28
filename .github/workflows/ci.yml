@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+# checkout v4 runs git init before fetching this SHA-256 repository.
+env:
+  GIT_DEFAULT_HASH: sha256
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
